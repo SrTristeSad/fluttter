@@ -1,0 +1,35 @@
+name: Import Moo-IO Lua baseline
+on:
+  push:
+    paths:
+      - '.github/workflows/import-moo-base.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Copy the verified public source snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_REPO: ${{ github.repository }}
+          TARGET_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init imported
+          cd imported
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://github.com/${TARGET_REPO}.git"
+          git config --local http.https://github.com/.extraheader "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git fetch --no-tags origin "$TARGET_SHA"
+          git fetch --no-tags https://github.com/SrTristeSad/ToonRoyale-Assets.git ce50c98b8580a45bb95f3c827d6ce100fe1739b7
+          source_sha="$(git rev-parse FETCH_HEAD)"
+          test "$source_sha" = ce50c98b8580a45bb95f3c827d6ce100fe1739b7
+          source_tree="$(git rev-parse "$source_sha^{tree}")"
+          new_commit="$(git commit-tree "$source_tree" -p "$TARGET_SHA" -m "Import verified Moo-IO Lua baseline from ToonRoyale-Assets ce50c98")"
+          git push origin "$new_commit:refs/heads/main"
+          test "$(git rev-parse "$new_commit^{tree}")" = "$source_tree"
+          echo "Imported exact tree: $source_tree"
